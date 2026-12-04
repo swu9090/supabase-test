@@ -1,18 +1,35 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import AuthCard from '../components/AuthCard.jsx'
 import TextField from '../components/TextField.jsx'
-import { signIn } from '../lib/auth.js'
+import { signIn } from '../lib/auth.jsx'
 
 export default function SignInPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const navigate = useNavigate()
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
-    await signIn(email, password)
-    navigate('/')
+    setMessage('')
+    setPending(true)
+    try {
+      await signIn(email, password)
+    } catch (error) {
+      switch (error.code) {
+        case 'invalid_credentials':
+          setMessage('The email or password is incorrect.')
+          break
+        case 'email_not_confirmed':
+          setMessage('Check your email and confirm your address before signing in.')
+          break
+        default:
+          setMessage('Could not sign in. Please try again.')
+      }
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -20,7 +37,8 @@ export default function SignInPage() {
       <form onSubmit={handleSubmit}>
         <TextField label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">
+        {message && <p role="status" className="mb-4 text-sm text-slate-700">{message}</p>}
+        <button disabled={pending} className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">
           Sign in
         </button>
       </form>

@@ -1,18 +1,44 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import AuthCard from '../components/AuthCard.jsx'
 import TextField from '../components/TextField.jsx'
-import { signUp } from '../lib/auth.js'
+import { signUp } from '../lib/auth.jsx'
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const navigate = useNavigate()
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
-    await signUp(email, password)
-    navigate('/')
+    setMessage('')
+    setPending(true)
+    try {
+      const { session, user } = await signUp(email, password)
+      if (!session) {
+        setMessage(user?.identities?.length === 0
+          ? 'An account already uses this email. Try signing in.'
+          : 'Check your email to confirm your account, then sign in.')
+      }
+    } catch (error) {
+      switch (error.code) {
+        case 'user_already_exists':
+        case 'email_exists':
+          setMessage('An account already uses this email. Try signing in.')
+          break
+        case 'weak_password':
+          setMessage('Choose a stronger password with at least 6 characters.')
+          break
+        case 'over_email_send_rate_limit':
+          setMessage('Too many confirmation emails were sent. Wait a little and try again.')
+          break
+        default:
+          setMessage('Could not create your account. Please try again.')
+      }
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -27,7 +53,8 @@ export default function SignUpPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <button className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">
+        {message && <p role="status" className="mb-4 text-sm text-slate-700">{message}</p>}
+        <button disabled={pending} className="w-full rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">
           Create account
         </button>
       </form>
